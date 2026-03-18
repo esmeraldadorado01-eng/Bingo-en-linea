@@ -1,0 +1,15 @@
+{
+  "name": "Bingo Activo Oficial",
+  "short_name": "BingoActivo",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0a253d",
+  "theme_color": "#00d2ff",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

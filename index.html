@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteador Oficial - Bingo Activo</title>
+    <style>
+        :root {
+            --neon-blue: #00d2ff;
+            --dark-bg: #0a253d;
+            --accent-blue: #0072ff;
+        }
+
+        body { 
+            background-image: linear-gradient(rgba(18, 52, 86, 0.9), rgba(18, 52, 86, 0.9)), url('fondo_web.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            background-color: #1a4567; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+            font-family: 'Segoe UI', sans-serif; 
+            color: white; 
+            padding: 10px;
+        }
+
+        .panel-control { 
+            background: rgba(18, 52, 86, 0.95); 
+            padding: 20px; 
+            border-radius: 20px; 
+            text-align: center; 
+            box-shadow: 0 0 30px rgba(0, 210, 255, 0.4); 
+            width: 100%;
+            max-width: 450px;
+            border: 2px solid var(--neon-blue);
+            backdrop-filter: blur(10px);
+            margin-bottom: 15px;
+        }
+
+        #contenedorBolita {
+            margin: 15px auto;
+            width: 140px;
+            height: 140px;
+            background: radial-gradient(circle at 30% 30%, #ffffff, var(--neon-blue), #0056b3);
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 30px rgba(0, 210, 255, 0.7);
+            border: 4px solid white;
+        }
+
+        #letraActual { font-size: 24px; color: #1a1a1a; font-weight: bold; margin-bottom: -5px; }
+        #numeroActual { font-size: 60px; color: #1a1a1a; font-weight: bold; }
+
+        .btn-group { display: flex; gap: 10px; justify-content: center; }
+        .btn { padding: 12px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; flex: 1; transition: 0.3s; }
+        .btn-play { background: var(--accent-blue); color: white; }
+        .btn-reset { background: #ff4b2b; color: white; }
+
+        /* TABLERO SECUENCIAL */
+        .tablero-container {
+            width: 100%;
+            max-width: 600px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px;
+            border-radius: 15px;
+            border: 1px solid var(--neon-blue);
+        }
+
+        .fila-bingo {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .letra-guia {
+            width: 30px;
+            font-weight: bold;
+            color: var(--neon-blue);
+            font-size: 20px;
+            text-align: center;
+        }
+
+        .numeros-fila {
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            gap: 3px;
+            flex-grow: 1;
+        }
+
+        .celda {
+            aspect-ratio: 1;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.3);
+            transition: all 0.5s ease;
+        }
+
+        .celda.activa {
+            background: var(--neon-blue);
+            color: #0a253d;
+            font-weight: bold;
+            box-shadow: 0 0 10px var(--neon-blue);
+            transform: scale(1.1);
+            border-color: white;
+        }
+
+        @media (max-width: 480px) {
+            .celda { font-size: 8px; }
+            .letra-guia { font-size: 16px; width: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="panel-control">
+        <h2 style="margin: 0; color: var(--neon-blue);">BINGO ACTIVO LIVE</h2>
+        
+        <div id="contenedorBolita">
+            <span id="letraActual">--</span>
+            <span id="numeroActual">--</span>
+        </div>
+
+        <div class="btn-group">
+            <button id="btnPrincipal" class="btn btn-play" onclick="toggleSorteo()">INICIAR</button>
+            <button class="btn btn-reset" onclick="reiniciar()">REINICIAR</button>
+        </div>
+        <p id="status" style="font-size: 12px; margin-top: 10px; opacity: 0.7;">Presiona Iniciar para comenzar el sorteo</p>
+    </div>
+
+    <div class="tablero-container">
+        <div id="tablero"></div>
+    </div>
+
+    <audio id="sonido" src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3"></audio>
+
+    <script>
+        let bolitasDisponibles = Array.from({length: 75}, (_, i) => i + 1);
+        let activo = false;
+        let intervalo;
+
+        // Crear el tablero visual al cargar
+        const letras = ['B', 'I', 'N', 'G', 'O'];
+        const tableroDiv = document.getElementById('tablero');
+
+        letras.forEach((letra, i) => {
+            const fila = document.createElement('div');
+            fila.className = 'fila-bingo';
+            
+            const letraDiv = document.createElement('div');
+            letraDiv.className = 'letra-guia';
+            letraDiv.innerText = letra;
+            
+            const numerosDiv = document.createElement('div');
+            numerosDiv.className = 'numeros-fila';
+            
+            for (let n = 1; n <= 15; n++) {
+                const numReal = (i * 15) + n;
+                const celda = document.createElement('div');
+                celda.className = 'celda';
+                celda.id = `celda-${numReal}`;
+                celda.innerText = numReal;
+                numerosDiv.appendChild(celda);
+            }
+            
+            fila.appendChild(letraDiv);
+            fila.appendChild(numerosDiv);
+            tableroDiv.appendChild(fila);
+        });
+
+        function getLetra(num) {
+            if (num <= 15) return "B";
+            if (num <= 30) return "I";
+            if (num <= 45) return "N";
+            if (num <= 60) return "G";
+            return "O";
+        }
+
+        function toggleSorteo() {
+            const btn = document.getElementById('btnPrincipal');
+            if (!activo) {
+                activo = true;
+                btn.innerText = "PAUSAR";
+                sacarBolita();
+                intervalo = setInterval(sacarBolita, 10000);
+            } else {
+                activo = false;
+                btn.innerText = "REANUDAR";
+                clearInterval(intervalo);
+            }
+        }
+
+        function sacarBolita() {
+            if (bolitasDisponibles.length === 0) {
+                clearInterval(intervalo);
+                alert("¡Sorteo finalizado!");
+                return;
+            }
+
+            const index = Math.floor(Math.random() * bolitasDisponibles.length);
+            const numero = bolitasDisponibles.splice(index, 1)[0];
+            const letra = getLetra(numero);
+
+            // Actualizar bolita grande
+            document.getElementById('letraActual').innerText = letra;
+            document.getElementById('numeroActual').innerText = numero;
+            document.getElementById('sonido').play();
+
+            // ILUMINAR EN EL TABLERO SECUENCIAL
+            document.getElementById(`celda-${numero}`).classList.add('activa');
+        }
+
+        function reiniciar() {
+            if (confirm("¿Reiniciar sorteo? Se limpiará el tablero.")) {
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
